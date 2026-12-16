@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>3D Drone GPS Spoofing Defence: Digital Twin Live Demo</title>
+<meta name="claude:search" content="3D interactive city simulation of a delivery drone under GPS spoofing, with real latitude and longitude readouts, an operator alert log, attack-type selector and a digital twin that detects the attack and returns the drone home. Resembles a UAV GNSS spoofing teaching and ground-station demo.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="three.min.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f5fa;--panel:#fff;--tx:#17202c;--mut:#566175;--bd:#d5dbe7;--gr:#15803d;--rd:#dc2626;--bl:#2563eb;--or:#ea580c;--pu:#9333ea;--am:#b45309;--btn:#1f3864;--btx:#fff;--okbg:#dcfce7;--wbg:#fef3c7;--bbg:#fee2e2;--ibg:#e8efff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f141c;--panel:#18202b;--tx:#e8edf4;--mut:#9aa6b8;--bd:#2c3745;--gr:#4ade80;--rd:#f87171;--bl:#60a5fa;--or:#fb923c;--pu:#c084fc;--am:#fbbf24;--btn:#3b5b99;--okbg:#12361f;--wbg:#3a2e0e;--bbg:#43191b;--ibg:#17233b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f141c;--panel:#18202b;--tx:#e8edf4;--mut:#9aa6b8;--bd:#2c3745;--gr:#4ade80;--rd:#f87171;--bl:#60a5fa;--or:#fb923c;--pu:#c084fc;--am:#fbbf24;--btn:#3b5b99;--okbg:#12361f;--wbg:#3a2e0e;--bbg:#43191b;--ibg:#17233b}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:14px}h1{font-size:21px;margin:4px 0 2px}h2{font-size:16px;margin:0 0 8px}p{margin:0 0 8px}.sub{color:var(--mut)}
+.card{background:var(--panel);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+canvas{width:100%;display:block;border-radius:8px}#view{height:460px;touch-action:none;cursor:grab}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{background:var(--btn);color:var(--btx);border:0;border-radius:8px;padding:9px 13px;font:inherit;font-weight:600;cursor:pointer}
+button.alt,select{background:transparent;color:var(--tx);border:1px solid var(--bd)}button.on{outline:3px solid var(--pu)}
+#banner{border-radius:10px;padding:10px 14px;font-weight:700;font-size:17px;margin:8px 0;background:var(--ibg)}
+#story{border-left:4px solid var(--bl);background:var(--ibg);padding:8px 12px;border-radius:8px;margin-top:8px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
+.k{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}.v{font-size:17px;font-weight:700;word-break:break-all}.m{font-family:ui-monospace,Menlo,monospace;font-size:13.5px}
+#meter{height:16px;border-radius:8px;background:var(--bd);position:relative;overflow:hidden;margin:6px 0}#fill{height:100%;width:0}#thr{position:absolute;top:0;bottom:0;width:3px;background:var(--tx)}
+#log{height:170px;overflow:auto;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:var(--ibg);border-radius:8px;padding:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px solid var(--bd);padding:7px 6px;text-align:left}th{color:var(--mut);font-size:12px;text-transform:uppercase}
+a{color:var(--bl);font-weight:600}label{font-size:13px;color:var(--mut)}.leg span{display:inline-block;margin:4px 12px 0 0;font-size:12.5px;color:var(--mut)}.leg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
+</style></head><body><main>
+<h1>3D Drone GPS Spoofing Defence</h1>
+<p class="sub">India Space Lab, Ref. ISL/IND/75/2026, Topic 4(b). Delivery mission over Janakpuri, New Delhi (approximate real coordinates). Press 1, 2, 3 in order. Drag the view to rotate, scroll to zoom.</p>
+<div class="card">
+<div class="row"><button id="s1">1 · Normal flight</button><button id="s2">2 · Attack, no defence</button><button id="s3">3 · Attack, with twin defence</button><button id="pp" class="alt">Pause</button>
+<select id="atk"><option value="drift">Attack: drift 2 m/s</option><option value="slow">Attack: very slow 0.25 m/s</option><option value="jump">Attack: sudden 40 m jump</option></select></div>
+<div class="row" style="margin-top:8px"><span class="k">Camera</span><button class="alt on" id="c1">Orbit</button><button class="alt" id="c2">Chase drone</button><button class="alt" id="c3">Top view</button>
+<button class="alt" id="rg">Use my real GPS as start point</button><label>Sim speed <input id="spd" type="range" min="1" max="6" value="3"> <b id="sv">3</b>×</label></div>
+<div id="banner">Press a numbered button to begin.</div>
+<canvas id="view"></canvas>
+<div class="leg"><span><i style="background:#16a34a"></i>REAL drone</span><span><i style="background:#dc2626"></i>GPS says (ghost)</span><span><i style="background:#2563eb"></i>Digital twin (ghost)</span><span><i style="background:#ea580c"></i>Geofence box</span></div>
+<div id="story">Scenario 1 shows a healthy flight: the real drone, GPS ghost and twin ghost overlap.</div></div>
+
+<div class="two">
+<div class="card"><h2>Live positions (latitude, longitude)</h2><div class="grid">
+<div><div class="k">Real drone</div><div class="v m" id="llr">-</div></div><div><div class="k">GPS reports</div><div class="v m" id="llg">-</div></div>
+<div><div class="k">Hidden GPS error</div><div class="v" id="ge">0 m</div></div><div><div class="k">Distance to home</div><div class="v" id="dh">0 m</div></div></div>
+<p style="margin:8px 0 0"><a id="gm1" target="_blank" rel="noopener noreferrer" href="#">Real position in Google Maps ↗</a> &nbsp; <a id="gm2" target="_blank" rel="noopener noreferrer" href="#">GPS-reported position in Google Maps ↗</a></p>
+<p class="sub" style="margin:6px 0 0;font-size:13px">Home pad = start coordinates. During an attack the two links open different places.</p></div>
+<div class="card"><h2>Disagreement meter</h2><p class="sub" style="margin:0;font-size:13px">GPS vs twin distance. Above the black line (8 m) for 0.5 s = alarm.</p>
+<div id="meter"><div id="fill"></div><div id="thr"></div></div><canvas id="plot" width="600" height="110"></canvas>
+<div class="grid" style="margin-top:6px"><div><div class="k">Mode</div><div class="v" id="mode">-</div></div><div><div class="k">Time</div><div class="v" id="t">0 s</div></div><div><div class="k">Disagreement</div><div class="v" id="res">0 m</div></div></div></div></div>
+
+<div class="card"><h2>Operator alert log</h2><div id="log">Waiting for mission start...</div></div>
+<div class="card"><h2>Scorecard</h2><table><thead><tr><th>Scenario</th><th>Attack caught?</th><th>Landed from home</th><th>Left geofence?</th><th>Verdict</th></tr></thead><tbody id="sc">
+<tr><td>1 Normal flight</td><td>-</td><td>-</td><td>-</td><td>-</td></tr><tr><td>2 Attack, no defence</td><td>-</td><td>-</td><td>-</td><td>-</td></tr><tr><td>3 Attack, with defence</td><td>-</td><td>-</td><td>-</td><td>-</td></tr></tbody></table>
+<p class="sub" style="margin:8px 0 0;font-size:13px">How it works: the twin adds up the drone's measured speed (unfakeable by a radio attacker) to track position, and trusts GPS only slowly. If GPS and twin disagree by more than 8 m for 0.5 s, GPS is ignored and the drone flies home. Report results: 0 false alarms in 60 flights; 2 m/s attack caught in about 5 s; defended landing about 3.8 m from home vs about 118 m undefended. Very slow attacks are caught only about half the time.</p></div>
+<input id="rate" type="hidden" value="2">
+</main>
+<script>
+const DT=.05,V=10,HOME=[30,30],WP=[[250,40],[260,170],[40,180]],THR=8,PER=10,ALPHA=.02,DIR=[.8,.6],W=300,H=210,ATK=15,ALT=40;
+const $=id=>document.getElementById(id),css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const gauss=()=>{let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random())};
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+let lat0=28.6219,lon0=77.0878,S=null,sc=0,run=false,defOn=true,atkOn=false,warned=false,fin=false,hv=[1,0];
+const names=['','1 Normal flight','2 Attack, no defence','3 Attack, with defence'];
+const ll=p=>[lat0+(p[1]-HOME[1])/111320,lon0+(p[0]-HOME[0])/(111320*Math.cos(lat0*Math.PI/180))];
+const fmt=p=>{const q=ll(p);return q[0].toFixed(5)+', '+q[1].toFixed(5)};
+const gmu=p=>{const q=ll(p);return 'https://www.google.com/maps/@?api=1&map_action=map&center='+q[0].toFixed(6)+','+q[1].toFixed(6)+'&zoom=18&basemap=satellite'};
+function log(m,c){const d=document.createElement('div');d.style.color=c||'var(--tx)';d.textContent='['+(S?S.t.toFixed(1):'0.0')+' s] '+m;const L=$('log');if(L.dataset.i!=='1'){L.innerHTML='';L.dataset.i='1'}L.prepend(d)}
+/* ---------- 3D scene ---------- */
+const T=THREE,cv=$('view'),R=new T.WebGLRenderer({canvas:cv,antialias:true}),dark=matchMedia('(prefers-color-scheme:dark)').matches;
+const scene=new T.Scene();scene.background=new T.Color(dark?0x0f1722:0xcfe3f7);const cam=new T.PerspectiveCamera(50,1,1,3000);
+scene.add(new T.HemisphereLight(0xffffff,dark?0x334455:0x8899aa,1.05));const dl=new T.DirectionalLight(0xffffff,.6);dl.position.set(120,220,90);scene.add(dl);
+const gnd=new T.Mesh(new T.PlaneGeometry(900,700),new T.MeshLambertMaterial({color:dark?0x1d2733:0xdde5d3}));gnd.rotation.x=-Math.PI/2;scene.add(gnd);
+const grid=new T.GridHelper(600,30,dark?0x3a4a5c:0xb5bfae,dark?0x2a3644:0xc9d2c0);grid.position.y=.1;scene.add(grid);
+const w3=(p,a)=>new T.Vector3(p[0]-150,a,-(p[1]-105));
+let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+for(let gx=0;gx<10;gx++)for(let gy=0;gy<7;gy++){const cx=gx*30+15,cy=gy*30+15;if(dist([cx,cy],HOME)<24)continue;const h=8+rnd()*28,s=14+rnd()*8;
+ const b=new T.Mesh(new T.BoxGeometry(s,h,s),new T.MeshLambertMaterial({color:new T.Color().setHSL(.58,.08,(dark?.28:.62)+rnd()*.15)}));b.position.copy(w3([cx,cy],h/2));scene.add(b)}
+const fence=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(W,90,H)),new T.LineBasicMaterial({color:0xea580c}));fence.position.set(0,45,0);scene.add(fence);
+const route=new T.Line(new T.BufferGeometry().setFromPoints([HOME,...WP,HOME].map(p=>w3(p,ALT))),new T.LineBasicMaterial({color:dark?0xaab4c4:0x44505f}));scene.add(route);
+function lab(txt,col,sc){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='bold 30px system-ui';g.fillStyle='rgba(0,0,0,.6)';g.fillRect(0,8,256,48);g.fillStyle=col;g.textAlign='center';g.fillText(txt,128,43);
+ const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false,transparent:true}));s.scale.set(sc||36,9*(sc||36)/36,1);scene.add(s);return s}
+const pad=new T.Mesh(new T.CylinderGeometry(7,7,.6,24),new T.MeshLambertMaterial({color:0xfacc15}));pad.position.copy(w3(HOME,.4));scene.add(pad);lab('HOME','#facc15').position.copy(w3(HOME,ALT+10));
+WP.forEach((p,i)=>{const pin=new T.Mesh(new T.CylinderGeometry(.6,.6,ALT,8),new T.MeshLambertMaterial({color:0x888888}));pin.position.copy(w3(p,ALT/2));scene.add(pin);lab('Stop '+(i+1),'#ffffff',30).position.copy(w3(p,ALT+9))});
+const drone=new T.Group(),rot=[];drone.add(new T.Mesh(new T.BoxGeometry(5,1.4,5),new T.MeshLambertMaterial({color:0x16a34a})));
+[[-4,-4],[4,-4],[-4,4],[4,4]].forEach(o=>{const r=new T.Mesh(new T.CylinderGeometry(2.6,2.6,.2,16),new T.MeshBasicMaterial({color:0x111111,transparent:true,opacity:.55}));r.position.set(o[0],1,o[1]);drone.add(r);rot.push(r)});drone.scale.setScalar(1.8);scene.add(drone);
+const gh=new T.Mesh(new T.SphereGeometry(4,16,12),new T.MeshBasicMaterial({color:0xdc2626,transparent:true,opacity:.75})),th=new T.Mesh(new T.SphereGeometry(3,16,12),new T.MeshBasicMaterial({color:0x2563eb,transparent:true,opacity:.8}));scene.add(gh,th);
+const lR=lab('REAL','#4ade80',26),lG=lab('GPS says','#f87171',30),lT=lab('TWIN','#60a5fa',22);
+const beam=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:0xdc2626}));scene.add(beam);
+function trail(col){const g=new T.BufferGeometry(),a=new Float32Array(6800*3);g.setAttribute('position',new T.BufferAttribute(a,3));g.setDrawRange(0,0);const l=new T.Line(g,new T.LineBasicMaterial({color:col}));l.frustumCulled=false;scene.add(l);return{g,a,n:0}}
+const trT=trail(0x22c55e),trG=trail(0xef4444),trW=trail(0x3b82f6);
+const tp=(t,v)=>{if(t.n<6800){t.a.set([v.x,v.y,v.z],t.n*3);t.n++;t.g.setDrawRange(0,t.n);t.g.attributes.position.needsUpdate=true}};
+let cm='orbit',az=.7,el=.62,rad=420,dr=false,lx=0,ly=0;
+cv.onpointerdown=e=>{dr=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId)};cv.onpointerup=()=>dr=false;
+cv.onpointermove=e=>{if(dr&&cm==='orbit'){az-=(e.clientX-lx)*.006;el=Math.max(.1,Math.min(1.5,el+(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY}};
+cv.addEventListener('wheel',e=>{e.preventDefault();rad=Math.max(80,Math.min(900,rad*(1+e.deltaY*.001)))},{passive:false});
+['c1','c2','c3'].forEach((id,i)=>$(id).onclick=()=>{cm=['orbit','chase','top'][i];['c1','c2','c3'].forEach(x=>$(x).classList.toggle('on',x===id))});
+/* ---------- simulation ---------- */
+function banner(k,t){const b=$('banner');b.textContent=t;b.style.background=k==='ok'?'var(--okbg)':k==='warn'?'var(--wbg)':'var(--bbg)';b.style.color=k==='ok'?'var(--gr)':k==='warn'?'var(--am)':'var(--rd)'}
+const story=t=>$('story').textContent=t,atkT=()=>$('atk').value;
+function start(n){sc=n;atkOn=n>1;defOn=n!==2;run=true;warned=false;fin=false;$('pp').textContent='Pause';[1,2,3].forEach(i=>$('s'+i).classList.toggle('on',i===n));
+ S={t:0,pos:[...HOME],twin:[...HOME],gps:[...HOME],bias:[gauss()*.05,gauss()*.05],wp:0,mode:'N',cnt:0,det:null,off:0,spoof:false,done:false,res:[],rv:0,detIdx:null};
+ [trT,trG,trW].forEach(t=>{t.n=0;t.g.setDrawRange(0,0)});$('log').dataset.i='';log('Mission '+names[n]+' started at '+fmt(HOME),'var(--mut)');
+ banner('ok','FLYING NORMALLY: GPS and twin agree.');
+ story(n===1?'Healthy flight: the three markers overlap and there is no alarm.':n===2?'Defence OFF: the drone trusts GPS completely. At 15 s the hacker starts the "'+atkT()+'" attack.':'Same attack as scenario 2, but now the twin is checking GPS.')}
+function step(){
+ if(S.done)return;
+ if(atkOn&&!S.spoof&&S.t>=ATK){S.spoof=true;if(atkT()==='jump')S.off=40;log('Hacker starts '+atkT()+' spoofing (operator cannot see this)','var(--rd)');story('15 s: fake GPS begins. The red ghost separates from the real drone, but the drone only sees the red position.')}
+ if(S.spoof&&atkT()!=='jump')S.off+=(atkT()==='slow'?.25:+$('rate').value)*DT;
+ S.gps=[S.pos[0]+DIR[0]*S.off+gauss()*1.5,S.pos[1]+DIR[1]*S.off+gauss()*1.5];const r=dist(S.gps,S.twin);S.rv=r;
+ if(defOn&&S.mode==='N'){if(r>THR&&!warned){warned=true;banner('warn','WARNING: GPS and twin disagree. Checking if it lasts...');log('Residual '+r.toFixed(1)+' m above 8 m limit, verifying','var(--am)')}
+  S.cnt=r>THR?S.cnt+1:0;if(S.cnt>=PER){S.mode='D';S.det=S.t;S.detIdx=S.res.length;banner('bad','ATTACK DETECTED: GPS ignored. Returning home on the twin.');log('ALARM: GPS spoofing suspected. Switching to DEGRADED mode, returning home','var(--rd)');story('Alarm '+(S.t-ATK).toFixed(1)+' s after the attack began. The drone trusts the blue twin and flies straight home.')}}
+ if(!defOn&&S.spoof&&dist(S.gps,S.pos)>20&&!S.warnU){S.warnU=1;banner('bad','NO DEFENCE: the drone is being led away and does not know it.');log('No alert raised. Real position is '+dist(S.gps,S.pos).toFixed(0)+' m from what GPS reports','var(--rd)')}
+ const nav=S.mode==='N'?S.gps:S.twin,home=S.mode==='D'||S.wp>=WP.length,tg=home?HOME:WP[S.wp],d=[tg[0]-nav[0],tg[1]-nav[1]],n=Math.hypot(d[0],d[1])||1e-9;
+ if(n<(home?3:5)){if(home){S.done=true;run=false;done()}else{S.wp++;log('Reached stop '+S.wp,'var(--mut)')}}
+ const w=[1.5+Math.sin(.3*S.t),-1+.5*Math.sin(.3*S.t)],v=[V*d[0]/n+w[0],V*d[1]/n+w[1]];hv=[v[0],-v[1]];const m=Math.hypot(hv[0],hv[1]);hv=[hv[0]/m,hv[1]/m];
+ S.pos=[S.pos[0]+v[0]*DT,S.pos[1]+v[1]*DT];const vm=[v[0]+S.bias[0]+gauss()*.15,v[1]+S.bias[1]+gauss()*.15];
+ S.twin=[S.twin[0]+vm[0]*DT,S.twin[1]+vm[1]*DT];if(S.mode==='N'){S.twin[0]+=ALPHA*DT*(S.gps[0]-S.twin[0]);S.twin[1]+=ALPHA*DT*(S.gps[1]-S.twin[1])}
+ S.t+=DT;S.res.push(r);S.out=S.out||S.pos[0]<0||S.pos[0]>W||S.pos[1]<0||S.pos[1]>H;tp(trT,w3(S.pos,ALT));tp(trG,w3(S.gps,ALT));tp(trW,w3(S.twin,ALT));if(S.t>300){S.done=true;run=false}}
+function done(){if(fin)return;fin=true;const e=dist(S.pos,HOME),out=S.out,caught=S.det!==null,ok=e<10&&!out;
+ banner(ok?'ok':'bad',ok?'MISSION ENDED SAFELY: landed '+e.toFixed(1)+' m from home.':'MISSION FAILED: landed '+e.toFixed(0)+' m from home'+(out?', outside the geofence.':'.'));log('Landed '+e.toFixed(1)+' m from home'+(out?' (left geofence)':''),ok?'var(--gr)':'var(--rd)');
+ story(sc===1?'No false alarm. Press 2 to see the same drone under attack with no defence.':sc===2?'The drone believed it completed its route but was dragged '+e.toFixed(0)+' m away. Press 3 to see the defence.':'The twin caught the attack and the drone got home. Compare the scorecard rows (try other attack types too).');
+ $('sc').rows[sc-1].innerHTML='<td>'+names[sc]+'</td><td>'+(sc===1?'No attack (false alarm: '+(caught?'YES':'none')+')':caught?'Yes, after '+(S.det-ATK).toFixed(1)+' s':'No')+'</td><td>'+e.toFixed(1)+' m</td><td>'+(out?'YES':'No')+'</td><td style="font-weight:700;color:'+(ok?'var(--gr)':'var(--rd)')+'">'+(ok?'SAFE':'FAILED')+'</td>'}
+/* ---------- render ---------- */
+let tick=0;
+function draw(){const P=S||{t:0,pos:HOME,twin:HOME,gps:HOME,res:[],mode:'-',rv:0,detIdx:null};
+ const pr=w3(P.pos,ALT),pg=w3(P.gps,ALT),pt=w3(P.twin,ALT);drone.position.copy(pr);gh.position.copy(pg);th.position.copy(pt);rot.forEach((r,i)=>r.rotation.y+=run?.8:.05);
+ lR.position.copy(pr).y+=9;lG.position.copy(pg).y+=12;lT.position.copy(pt).y+=-9;lG.visible=gh.visible=P.pos!==HOME;
+ beam.geometry.setFromPoints([pr,pg]);beam.visible=dist(P.gps,P.pos)>6;
+ if(cm==='orbit')cam.position.set(rad*Math.cos(el)*Math.sin(az),rad*Math.sin(el),rad*Math.cos(el)*Math.cos(az)),cam.lookAt(0,0,0);
+ else if(cm==='chase'){cam.position.set(pr.x-hv[0]*55,pr.y+30,pr.z-hv[1]*55);cam.lookAt(pr)}else{cam.position.set(0,rad+80,.1);cam.lookAt(0,0,0)}
+ const w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==w*devicePixelRatio){R.setPixelRatio(devicePixelRatio);R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}R.render(scene,cam);
+ if(tick++%3===0){const p=$('plot').getContext('2d');p.fillStyle=css('--panel');p.fillRect(0,0,600,110);const n=P.res.length,mx=Math.max(40,...P.res.slice(-1500)),vis=Math.max(700,n),sx=i=>8+i*584/vis,sy=v=>102-v*94/mx;
+  p.setLineDash([5,4]);p.strokeStyle=css('--tx');p.beginPath();p.moveTo(8,sy(THR));p.lineTo(592,sy(THR));p.stroke();p.setLineDash([]);p.strokeStyle=css('--rd');p.lineWidth=1.4;p.beginPath();P.res.forEach((v,i)=>i?p.lineTo(sx(i),sy(v)):p.moveTo(sx(i),sy(v)));p.stroke();
+  if(P.detIdx!==null){p.strokeStyle=css('--pu');p.beginPath();p.moveTo(sx(P.detIdx),0);p.lineTo(sx(P.detIdx),110);p.stroke()}
+  const f=$('fill');f.style.width=Math.min(100,P.rv/20*100)+'%';f.style.background=P.rv>THR?css('--rd'):css('--gr');$('thr').style.left=(THR/20*100)+'%';
+  $('mode').textContent=P.mode==='N'?'NORMAL':P.mode==='D'?'DEGRADED (home)':'-';$('mode').style.color=P.mode==='D'?css('--rd'):css('--gr');$('t').textContent=P.t.toFixed(1)+' s';$('res').textContent=P.rv.toFixed(1)+' m';
+  $('ge').textContent=dist(P.gps,P.pos).toFixed(1)+' m';$('dh').textContent=dist(P.pos,HOME).toFixed(0)+' m';$('llr').textContent=fmt(P.pos);$('llg').textContent=fmt(P.gps);$('gm1').href=gmu(P.pos);$('gm2').href=gmu(P.gps)}}
+function loop(){if(run&&S){const k=+$('spd').value*2;for(let i=0;i<k;i++)step()}draw();requestAnimationFrame(loop)}
+[1,2,3].forEach(i=>$('s'+i).onclick=()=>start(i));$('pp').onclick=()=>{if(S&&!S.done){run=!run;$('pp').textContent=run?'Pause':'Resume'}};$('spd').oninput=e=>$('sv').textContent=e.target.value;
+$('rg').onclick=()=>{try{navigator.geolocation.getCurrentPosition(p=>{lat0=p.coords.latitude;lon0=p.coords.longitude;log('Start point set from your real GPS: '+lat0.toFixed(5)+', '+lon0.toFixed(5),'var(--gr)');$('rg').textContent='Using your real GPS ✓'},e=>log('Location blocked by the browser ('+e.message+'). Using Janakpuri, Delhi.','var(--am)'),{timeout:8000})}catch(e){log('Geolocation not available here. Using Janakpuri, Delhi.','var(--am)')}};
+requestAnimationFrame(loop);
+</script></body></html>
